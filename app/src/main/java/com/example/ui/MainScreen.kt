@@ -62,6 +62,7 @@ import com.example.ui.screens.TwinHubScreen
 import com.example.ui.theme.ImmersiveBorder
 import com.example.ui.theme.ImmersiveBorderMuted
 import com.example.ui.theme.ImmersiveDarkBg
+import com.example.ui.theme.ImmersiveDarkSurface
 import com.example.ui.theme.ImmersiveIceBlue
 import com.example.ui.theme.ImmersiveNavBg
 import com.example.ui.theme.ImmersiveNeonGreen
@@ -82,6 +83,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val memoryCount by viewModel.memoryCount.collectAsStateWithLifecycle()
     val securityBlockedCount by viewModel.securityBlockedCount.collectAsStateWithLifecycle()
     val notification by viewModel.notification.collectAsStateWithLifecycle()
+    val isLiveVoiceModalOpen by viewModel.isLiveVoiceModalOpen.collectAsStateWithLifecycle()
+    val activeProactivePrompt by viewModel.activeProactivePrompt.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -90,6 +93,23 @@ fun MainScreen(viewModel: MainViewModel) {
             snackbarHostState.showSnackbar("${it.title}: ${it.message}")
             viewModel.clearNotification()
         }
+    }
+
+    // Live Voice Modal Dialog
+    if (isLiveVoiceModalOpen) {
+        com.example.ui.components.LiveVoiceModal(
+            viewModel = viewModel,
+            onDismiss = { viewModel.closeLiveVoiceModal() }
+        )
+    }
+
+    // Proactive Idle Prompt Dialog (Random time voice inquiry)
+    activeProactivePrompt?.let { promptQuestion ->
+        com.example.ui.components.ProactiveVoicePromptDialog(
+            question = promptQuestion,
+            viewModel = viewModel,
+            onDismiss = { viewModel.dismissProactivePrompt() }
+        )
     }
 
     Scaffold(
@@ -137,23 +157,58 @@ fun MainScreen(viewModel: MainViewModel) {
                         }
                     }
 
-                    // User Profile Avatar (Ananta "A")
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(ImmersiveBorder)
-                            .border(1.dp, ImmersiveBorderMuted, CircleShape)
-                            .clickable { viewModel.selectTab(AppNavTab.SETTINGS) }
-                            .testTag("ananta_profile_avatar"),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "A",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        // Quick Voice Call action button
+                        Surface(
+                            shape = CircleShape,
+                            color = ImmersiveDarkSurface,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ImmersiveIceBlue),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { viewModel.openLiveVoiceModal() }
+                                .testTag("topbar_voice_call_btn")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Default.Psychology,
+                                    contentDescription = "Live Voice",
+                                    tint = ImmersiveIceBlue,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Talk",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ImmersiveIceBlue
+                                )
+                            }
+                        }
+
+                        // User Profile Avatar (Ananta "A")
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(ImmersiveBorder)
+                                .border(1.dp, ImmersiveBorderMuted, CircleShape)
+                                .clickable { viewModel.selectTab(AppNavTab.SETTINGS) }
+                                .testTag("ananta_profile_avatar"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "A",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }

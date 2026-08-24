@@ -10,12 +10,17 @@ import com.example.data.model.SecurityEventEntity
 import com.example.data.model.TwinChatEntity
 import com.example.data.model.UserMemoryEntity
 import com.example.data.repository.VirtualAnantaRepository
+import com.example.voice.VoiceManager
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 enum class AppNavTab(val title: String) {
     TWIN_HUB("Twin Hub"),
@@ -34,10 +39,12 @@ data class UiNotification(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: VirtualAnantaRepository
+    val voiceManager: VoiceManager = VoiceManager(application)
 
     init {
         val db = AppDatabase.getDatabase(application)
         repository = VirtualAnantaRepository(db)
+        startRandomProactiveTimer()
     }
 
     val allMemories: StateFlow<List<UserMemoryEntity>> = repository.allMemories
@@ -75,6 +82,122 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _notification = MutableStateFlow<UiNotification?>(null)
     val notification: StateFlow<UiNotification?> = _notification.asStateFlow()
+
+    // Live Voice Mode State
+    private val _isLiveVoiceModalOpen = MutableStateFlow(false)
+    val isLiveVoiceModalOpen: StateFlow<Boolean> = _isLiveVoiceModalOpen.asStateFlow()
+
+    private val _lastAiVoiceReply = MutableStateFlow<String>("")
+    val lastAiVoiceReply: StateFlow<String> = _lastAiVoiceReply.asStateFlow()
+
+    // Active Proactive Inquiry Prompt Popup (Triggered at random times or on demand)
+    private val _activeProactivePrompt = MutableStateFlow<ProactiveQuestionEntity?>(null)
+    val activeProactivePrompt: StateFlow<ProactiveQuestionEntity?> = _activeProactivePrompt.asStateFlow()
+
+    private val _autoRandomPromptsEnabled = MutableStateFlow(true)
+    val autoRandomPromptsEnabled: StateFlow<Boolean> = _autoRandomPromptsEnabled.asStateFlow()
+
+    private var randomTimerJob: Job? = null
+
+    private fun startRandomProactiveTimer() {
+        randomTimerJob?.cancel()
+        randomTimerJob = viewModelScope.launch {
+            while (true) {
+                // Check every 45 to 90 seconds for simulated random idle time proactive inquiries
+                val delayMs = Random.nextLong(45_000, 90_000)
+                delay(delayMs)
+
+                if (_autoRandomPromptsEnabled.value && _activeProactivePrompt.value == null && !_isLiveVoiceModalOpen.value) {
+                    val unanswered = unansweredQuestions.first()
+                    if (unanswered.isNotEmpty()) {
+                        val randomQ = unanswered.random()
+                        triggerProactiveInquiryWithVoice(randomQ)
+                    }
+                }
+            }
+        }
+    }
+
+    fun setAutoRandomPrompts(enabled: Boolean) {
+        _autoRandomPromptsEnabled.value = enabled
+        if (enabled) {
+            startRandomProactiveTimer()
+        } else {
+            randomTimerJob?.cancel()
+        }
+    }
+
+    fun triggerProactiveInquiryWithVoice(question: ProactiveQuestionEntity? = null) {
+        viewModelScope.launch {
+            val targetQuestion = question ?: unansweredQuestions.first().firstOrNull()
+            if (targetQuestion != null) {
+                _activeProactivePrompt.value = targetQuestion
+                // Voice speak the question with Gemini tone
+                val speechPrompt = "Hey Ananta! Quick question: ${targetQuestion.questionPrompt}"
+                voiceManager.speak(speechPrompt)
+            } else {
+                _notification.value = UiNotification(
+                    title = "All Caught Up!",
+                    message = "Virtual Ananta has learned all currently queued questions."
+                )
+            }
+        }
+    }
+
+    fun dismissProactivePrompt() {
+        voiceManager.stopSpeaking()
+        _activeProactivePrompt.value = null
+    }
+
+    fun answerProactivePromptByVoice(answerText: String) {
+        val q = _activeProactivePrompt.value ?: return
+        answerQuestion(q.id, answerText)
+        _activeProactivePrompt.value = null
+        val confirmation = "Thanks Ananta! Got it: $answerText. I've stored this in your memory vault."
+        voiceManager.speak(confirmation)
+    }
+
+    fun openLiveVoiceModal() {
+        _isLiveVoiceModalOpen.value = true
+        _lastAiVoiceReply.value = "Namaste Ananta! Speak freely, I am listening and ready to assist."
+        voiceManager.speak("Namaste Ananta! I am listening.") {
+            // Auto start listening once greeting finishes
+            startListeningForUserVoice()
+        }
+    }
+
+    fun closeLiveVoiceModal() {
+        _isLiveVoiceModalOpen.value = false
+        voiceManager.stopSpeaking()
+        voiceManager.stopListening()
+    }
+
+    fun startListeningForUserVoice() {
+        voiceManager.startListening { transcribedText ->
+            if (transcribedText.isNotBlank()) {
+                handleUserSpokenVoiceInput(transcribedText)
+            }
+        }
+    }
+
+    fun handleUserSpokenVoiceInput(transcript: String) {
+        viewModelScope.launch {
+            // Send as chat to twin and get twin response
+            val twinResponse = repository.sendTwinChat(transcript)
+            _lastAiVoiceReply.value = twinResponse.content
+
+            // Voice speak response back in Gemini tone
+            voiceManager.speak(twinResponse.content)
+        }
+    }
+
+    fun speakText(text: String) {
+        voiceManager.speak(text)
+    }
+
+    fun stopSpeaking() {
+        voiceManager.stopSpeaking()
+    }
 
     fun selectTab(tab: AppNavTab) {
         _currentTab.value = tab
@@ -161,10 +284,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun sendTwinChat(message: String) {
+    fun sendTwinChat(message: String, speakReply: Boolean = false) {
         if (message.isBlank()) return
         viewModelScope.launch {
-            repository.sendTwinChat(message)
+            val response = repository.sendTwinChat(message)
+            if (speakReply) {
+                voiceManager.speak(response.content)
+            }
         }
     }
 
@@ -177,4 +303,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
+
+    override fun onCleared() {
+        super.onCleared()
+        randomTimerJob?.cancel()
+        voiceManager.shutdown()
+    }
 }
+

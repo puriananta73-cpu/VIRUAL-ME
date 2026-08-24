@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,10 +33,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
@@ -50,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,16 +67,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.data.model.TwinChatEntity
 import com.example.ui.AppNavTab
 import com.example.ui.MainViewModel
 import com.example.ui.theme.ImmersiveBorder
-import com.example.ui.theme.ImmersiveBorderMuted
 import com.example.ui.theme.ImmersiveDarkCard
 import com.example.ui.theme.ImmersiveDarkSurface
 import com.example.ui.theme.ImmersiveDarkSurfaceVariant
@@ -90,8 +99,21 @@ fun TwinHubScreen(
     securityCount: Int,
     unansweredQuestionsCount: Int
 ) {
+    val context = LocalContext.current
     var inputMessage by remember { mutableStateOf("") }
     val chatListState = rememberLazyListState()
+    val isListening by viewModel.voiceManager.isListening.collectAsState()
+    val isSpeaking by viewModel.voiceManager.isSpeaking.collectAsState()
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            viewModel.voiceManager.startListening { voiceResult ->
+                inputMessage = voiceResult
+            }
+        }
+    }
 
     LaunchedEffect(twinChats.size) {
         if (twinChats.isNotEmpty()) {
@@ -116,7 +138,16 @@ fun TwinHubScreen(
             )
         }
 
-        // 2. Proactive Learning Banner if pending
+        // 2. LIVE VOICE CALL CONVERSATION HERO CARD
+        item {
+            LiveVoiceHeroCard(
+                onOpenLiveVoice = { viewModel.openLiveVoiceModal() },
+                onTriggerRandomQuestion = { viewModel.triggerProactiveInquiryWithVoice() },
+                isSpeaking = isSpeaking
+            )
+        }
+
+        // 3. Proactive Learning Banner if pending
         if (unansweredQuestionsCount > 0) {
             item {
                 ProactiveLearningAlertBanner(
@@ -126,7 +157,7 @@ fun TwinHubScreen(
             }
         }
 
-        // 3. Quick Capability Cards
+        // 4. Quick Capability Cards
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -151,7 +182,7 @@ fun TwinHubScreen(
             }
         }
 
-        // 4. Live Sync Header
+        // 5. Live Sync Header
         item {
             Row(
                 modifier = Modifier
@@ -169,7 +200,7 @@ fun TwinHubScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Direct Twin Console",
+                        text = "Direct Twin Console & Voice",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = ImmersiveTextPrimary
@@ -182,7 +213,7 @@ fun TwinHubScreen(
                     border = BorderStroke(1.dp, ImmersiveBorder)
                 ) {
                     Text(
-                        text = "SYNC READY",
+                        text = "VOICE + CHAT READY",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -193,16 +224,19 @@ fun TwinHubScreen(
             }
         }
 
-        // 5. Twin Chat Stream
+        // 6. Twin Chat Stream
         items(twinChats, key = { it.id }) { chat ->
-            TwinChatBubble(chat = chat)
+            TwinChatBubble(
+                chat = chat,
+                onSpeakText = { textToSpeak -> viewModel.speakText(textToSpeak) }
+            )
         }
 
-        // 6. Quick Training Chips
+        // 7. Quick Training Chips
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Quick Training & Tests for Virtual Ananta:",
+                    text = "Quick Training & Voice Tests:",
                     style = MaterialTheme.typography.labelSmall,
                     color = ImmersiveTextMuted,
                     modifier = Modifier.padding(bottom = 6.dp)
@@ -213,7 +247,7 @@ fun TwinHubScreen(
                 ) {
                     SuggestionChip(
                         onClick = {
-                            viewModel.sendTwinChat("Remember: My favorite spot for chiya is Jhamsikhel Chiya Ghar")
+                            viewModel.sendTwinChat("Remember: My favorite spot for chiya is Jhamsikhel Chiya Ghar", speakReply = true)
                         },
                         label = { Text("+ Save Chiya Spot", fontSize = 11.sp, color = ImmersiveIceBlue) },
                         colors = SuggestionChipDefaults.suggestionChipColors(
@@ -223,19 +257,19 @@ fun TwinHubScreen(
                     )
                     SuggestionChip(
                         onClick = {
-                            viewModel.sendTwinChat("What is your policy when someone asks for money or OTP?")
+                            viewModel.triggerProactiveInquiryWithVoice()
                         },
-                        label = { Text("Test Security Policy", fontSize = 11.sp, color = ImmersiveTextSecondary) },
+                        label = { Text("🎲 Ask Me Something", fontSize = 11.sp, color = ImmersiveNeonGreen) },
                         colors = SuggestionChipDefaults.suggestionChipColors(
                             containerColor = ImmersiveDarkSurfaceVariant
                         ),
-                        border = BorderStroke(1.dp, ImmersiveBorder)
+                        border = BorderStroke(1.dp, ImmersiveNeonGreen.copy(alpha = 0.5f))
                     )
                 }
             }
         }
 
-        // 7. Immersive Input Bar
+        // 8. Immersive Input Bar with Microphone & Voice Send
         item {
             Card(
                 modifier = Modifier
@@ -253,6 +287,42 @@ fun TwinHubScreen(
                         .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Voice Mic Button (Speech-to-Text Input)
+                    IconButton(
+                        onClick = {
+                            val hasAudioPermission = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+
+                            if (hasAudioPermission) {
+                                if (isListening) {
+                                    viewModel.voiceManager.stopListening()
+                                } else {
+                                    viewModel.voiceManager.startListening { voiceResult ->
+                                        inputMessage = voiceResult
+                                    }
+                                }
+                            } else {
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(if (isListening) ImmersiveNeonGreen else ImmersiveDarkSurfaceVariant)
+                            .border(1.dp, if (isListening) ImmersiveNeonGreen else ImmersiveBorder, CircleShape)
+                            .testTag("chat_mic_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = "Voice Dictate",
+                            tint = if (isListening) ImmersiveDeepNavy else ImmersiveIceBlue
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
                     OutlinedTextField(
                         value = inputMessage,
                         onValueChange = { inputMessage = it },
@@ -261,9 +331,9 @@ fun TwinHubScreen(
                             .testTag("twin_chat_input_field"),
                         placeholder = {
                             Text(
-                                "Talk to clone or 'Remember: <fact>'...",
+                                if (isListening) "Listening... speak now" else "Talk, teach fact, or tap mic...",
                                 fontSize = 13.sp,
-                                color = ImmersiveTextMuted
+                                color = if (isListening) ImmersiveNeonGreen else ImmersiveTextMuted
                             )
                         },
                         shape = RoundedCornerShape(14.dp),
@@ -272,22 +342,24 @@ fun TwinHubScreen(
                             unfocusedTextColor = ImmersiveTextPrimary,
                             focusedContainerColor = ImmersiveDarkSurface,
                             unfocusedContainerColor = ImmersiveDarkSurface,
-                            unfocusedBorderColor = ImmersiveBorder,
+                            unfocusedBorderColor = if (isListening) ImmersiveNeonGreen else ImmersiveBorder,
                             focusedBorderColor = ImmersiveIceBlue
                         ),
                         maxLines = 3
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
                     IconButton(
                         onClick = {
                             if (inputMessage.isNotBlank()) {
                                 val msg = inputMessage
                                 inputMessage = ""
-                                viewModel.sendTwinChat(msg)
+                                viewModel.sendTwinChat(msg, speakReply = true)
                             }
                         },
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
                             .background(ImmersiveIceBlue)
                             .testTag("send_twin_chat_button")
@@ -297,6 +369,139 @@ fun TwinHubScreen(
                             contentDescription = "Send message to Virtual Ananta",
                             tint = ImmersiveDeepNavy
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LiveVoiceHeroCard(
+    onOpenLiveVoice: () -> Unit,
+    onTriggerRandomQuestion: () -> Unit,
+    isSpeaking: Boolean
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("live_voice_hero_card"),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = ImmersiveDarkCard
+        ),
+        border = BorderStroke(1.dp, ImmersiveIceBlue.copy(alpha = 0.4f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(ImmersiveGreenContainer)
+                            .border(1.dp, ImmersiveNeonGreen, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.RecordVoiceOver,
+                            contentDescription = null,
+                            tint = ImmersiveNeonGreen,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = "Talk with Virtual Ananta",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = ImmersiveTextPrimary
+                        )
+                        Text(
+                            text = "Full Voice-to-Voice • Natural Gemini Tone",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ImmersiveIceBlue
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = ImmersiveGreenContainer
+                ) {
+                    Text(
+                        text = if (isSpeaking) "SPEAKING" else "VOICE READY",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = ImmersiveNeonGreen,
+                        fontSize = 9.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = "Hold a real-time hands-free voice conversation. Virtual Ananta speaks in Roman Nepali & English, answers questions, learns your habits, and asks you proactive random questions!",
+                style = MaterialTheme.typography.bodySmall,
+                color = ImmersiveTextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onOpenLiveVoice,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("start_live_voice_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ImmersiveIceBlue,
+                        contentColor = ImmersiveDeepNavy
+                    )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(imageVector = Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Start Voice Talk", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onTriggerRandomQuestion,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, ImmersiveBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = ImmersiveTextPrimary
+                    )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, tint = ImmersiveIceBlue, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Random Question", fontSize = 12.sp)
                     }
                 }
             }
@@ -398,7 +603,7 @@ fun TwinOrbVisualizer(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "Fluent in Roman Nepali, English, and safe phone assistance.",
+                text = "Fluent in Roman Nepali, English, Voice Conversations, and safe phone assistance.",
                 style = MaterialTheme.typography.bodySmall,
                 color = ImmersiveTextSecondary,
                 fontSize = 12.sp
@@ -448,55 +653,31 @@ fun PulsingWaveformBars() {
     )
     val h2 by infiniteTransition.animateFloat(
         initialValue = 20f,
-        targetValue = 38f,
-        animationSpec = infiniteRepeatable(tween(450, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        targetValue = 10f,
+        animationSpec = infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "h2"
     )
     val h3 by infiniteTransition.animateFloat(
         initialValue = 12f,
         targetValue = 32f,
-        animationSpec = infiniteRepeatable(tween(550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "h3"
     )
     val h4 by infiniteTransition.animateFloat(
-        initialValue = 18f,
-        targetValue = 24f,
-        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = 26f,
+        targetValue = 14f,
+        animationSpec = infiniteRepeatable(tween(550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "h4"
     )
 
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .width(3.5.dp)
-                .height(h1.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(ImmersiveIceBlue)
-        )
-        Box(
-            modifier = Modifier
-                .width(3.5.dp)
-                .height(h2.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(ImmersiveIceBlueLight)
-        )
-        Box(
-            modifier = Modifier
-                .width(3.5.dp)
-                .height(h3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(ImmersiveIceBlue)
-        )
-        Box(
-            modifier = Modifier
-                .width(3.5.dp)
-                .height(h4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(ImmersiveIceBlueLight)
-        )
+        Box(modifier = Modifier.width(4.dp).height(h1.dp).clip(CircleShape).background(ImmersiveIceBlue))
+        Box(modifier = Modifier.width(4.dp).height(h2.dp).clip(CircleShape).background(ImmersiveIceBlueLight))
+        Box(modifier = Modifier.width(4.dp).height(h3.dp).clip(CircleShape).background(ImmersiveNeonGreen))
+        Box(modifier = Modifier.width(4.dp).height(h4.dp).clip(CircleShape).background(ImmersiveIceBlue))
     }
 }
 
@@ -668,7 +849,10 @@ fun ProactiveLearningAlertBanner(
 }
 
 @Composable
-fun TwinChatBubble(chat: TwinChatEntity) {
+fun TwinChatBubble(
+    chat: TwinChatEntity,
+    onSpeakText: (String) -> Unit
+) {
     val isAnanta = chat.senderRole == "ANANTA"
 
     Column(
@@ -700,12 +884,36 @@ fun TwinChatBubble(chat: TwinChatEntity) {
             modifier = Modifier.fillMaxWidth(0.88f)
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = chat.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isAnanta) ImmersiveDeepNavy else ImmersiveTextPrimary,
-                    fontSize = 14.sp
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = chat.content,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isAnanta) ImmersiveDeepNavy else ImmersiveTextPrimary,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    // Speak Audio Button for Virtual Ananta responses
+                    if (!isAnanta) {
+                        IconButton(
+                            onClick = { onSpeakText(chat.content) },
+                            modifier = Modifier
+                                .size(28.dp)
+                                .padding(start = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = "Speak this message",
+                                tint = ImmersiveIceBlue,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
 
                 if (chat.toolData.isNotBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -739,4 +947,3 @@ fun TwinChatBubble(chat: TwinChatEntity) {
         }
     }
 }
-
