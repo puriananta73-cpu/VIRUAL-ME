@@ -2,6 +2,7 @@ import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesS
 
 plugins {
   alias(libs.plugins.android.application)
+  id("org.jetbrains.kotlin.android")
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.roborazzi)
@@ -55,6 +56,10 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+  }
+  // Explicitly set the Compose compiler extension version to match Kotlin
+  composeOptions {
+    kotlinCompilerExtensionVersion = "2.2.10"
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
