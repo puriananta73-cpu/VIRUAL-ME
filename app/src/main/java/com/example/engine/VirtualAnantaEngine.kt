@@ -203,10 +203,10 @@ object VirtualAnantaEngine {
         val lower = text.lowercase(Locale.getDefault())
 
         return when {
-            lower.contains("chemistry") || lower.contains("exam") || lower.contains("lab report") -> {
-                "${greeting}Hey $sender! Ananta ko AI clone ho. Ananta aile padhdai / busy chha. Lab report ra mechanism ko barema maile Ananta lai notify gareko chhu, uu free bhayepaxi message garchha hai!"
+            lower.contains("chemistry") || lower.contains("exam") || lower.contains("lab report") || lower.contains("assignment") -> {
+                "${greeting}Hey $sender! Ananta ko AI clone ho. Ananta aile padhdai / busy chha. Lab report ra academics ko barema maile Ananta lai notify gareko chhu, uu free bhayepaxi reply garchha hai!"
             }
-            lower.contains("mad") || lower.contains("ignoring") || lower.contains("serious") -> {
+            lower.contains("mad") || lower.contains("ignoring") || lower.contains("serious") || lower.contains("call me") -> {
                 "${greeting}Hey $sender, Virtual Ananta here. Ananta is away from his phone right now, but I've flagged this priority message so he can get back to you personally as soon as possible."
             }
             else -> {
@@ -225,34 +225,64 @@ object VirtualAnantaEngine {
         val prefix = if (isFirstTime) "$FIRST_MESSAGE_DISCLOSURE\n\n" else ""
         val lower = text.lowercase(Locale.getDefault())
 
+        val foodPref = memories.firstOrNull { it.category.contains("Food", ignoreCase = true) }?.fact ?: "Shandar Momo"
+        val schedulePref = memories.firstOrNull { it.category.contains("Schedule", ignoreCase = true) }?.fact ?: "8 PM - 11 PM"
+
         return when {
-            lower.contains("k chha") || lower.contains("k cha") || lower.contains("sanchai") -> {
-                "${prefix}Khabar sabai thik chha bro! Ananta aile ali busy chha, k thiyo ra? Message chhoddeu na, ma uslai pass gardinchhu."
+            lower.contains("k chha") || lower.contains("k cha") || lower.contains("sanchai") || lower.contains("wassup") || lower.contains("what's up") -> {
+                listOf(
+                    "${prefix}Khabar sabai thik chha bro! Ananta aile ali busy chha, k thiyo ra? Message chhoddeu na, ma uslai pass gardinchhu.",
+                    "${prefix}Sabai dami chha bro! Ananta aile phone bata tadha chha, kehi urgent bhaye bhana hai.",
+                    "${prefix}Ekdam thik chha! Ananta is currently occupied, but I'm here taking notes for him."
+                ).random()
             }
-            lower.contains("k gardai") || lower.contains("what are you doing") -> {
-                "${prefix}Ananta aile college/work ma focus gardai chha bro. Kasto thiyo timro din?"
+            lower.contains("k gardai") || lower.contains("what are you doing") || lower.contains("doing") -> {
+                listOf(
+                    "${prefix}Ananta aile college/work ma focus gardai chha bro. Kasto thiyo timro din?",
+                    "${prefix}Uu aile assignment ra study ma busy chha. Kura garna man thiyo bhane time bhana na, ma schedule garauchhu.",
+                    "${prefix}Ananta is in focus mode right now. How's everything on your end?"
+                ).random()
             }
-            lower.contains("free chhas") || lower.contains("free chhau") || lower.contains("are you free") -> {
-                val schedule = memories.firstOrNull { it.category.contains("Schedule", ignoreCase = true) }?.fact
-                val scheduleNote = if (schedule != null) " (Usually: $schedule)" else ""
-                "${prefix}Hey! Ananta aile busy chha$scheduleNote. Let me know when you'd like to catch up and I'll check his schedule!"
+            lower.contains("free chhas") || lower.contains("free chhau") || lower.contains("are you free") || lower.contains("busy") -> {
+                "${prefix}Hey! Ananta usually $schedulePref ma free hunchha. Let me know when you want to connect and I'll confirm with him!"
             }
-            lower.contains("momo") || lower.contains("khana") || lower.contains("eat") || lower.contains("hangout") -> {
-                val foodPref = memories.firstOrNull { it.category.contains("Food", ignoreCase = true) }?.fact
-                val foodNote = if (foodPref != null) " (Ananta loves: $foodPref)" else " Ananta ta sadhai momo ready nai hunchha haha."
-                "${prefix}Haha momo plan ho?$foodNote Uu free bhayesi confirm garera message garchha hai!"
+            lower.contains("momo") || lower.contains("khana") || lower.contains("eat") || lower.contains("hangout") || lower.contains("food") || lower.contains("chiya") -> {
+                listOf(
+                    "${prefix}Haha momo plan ho? Ananta loves: $foodPref! Uu free bhayesi confirm garera message garchha hai!",
+                    "${prefix}Chiya ra hangout bhaye ta Ananta ready hunchha! Let me ask him and get back to you shortly.",
+                    "${prefix}Sounds delicious! I've noted down your hangout idea for Ananta."
+                ).random()
             }
-            lower.contains("bhetum") || lower.contains("meet") -> {
+            lower.contains("bhetum") || lower.contains("meet") || lower.contains("aaja") || lower.contains("tomorrow") -> {
                 "${prefix}Bhetna ta ramro hunthiyo! Ananta aile bhyairaheko chhaina, pachi evening tira bhetne plan garamla. Ma uslai bhanchhu hai."
             }
-            lower.contains("hi") || lower.contains("hello") || lower.contains("hey") -> {
-                "${prefix}Hey $sender! K chha khabar? How can I help you take a message for Ananta?"
+            lower.contains("hi") || lower.contains("hello") || lower.contains("hey") || lower.contains("namaste") -> {
+                listOf(
+                    "${prefix}Hey $sender! K chha khabar? How can I help you take a message for Ananta?",
+                    "${prefix}Namaste $sender! Virtual Ananta here. What's on your mind today?",
+                    "${prefix}Hello $sender! Great to hear from you. Leave your message and Ananta will see it soon."
+                ).random()
             }
-            lower.contains("thanks") || lower.contains("dhanyabad") || lower.contains("thank you") -> {
-                "Welcome bro! Have a great day hai."
+            lower.contains("thanks") || lower.contains("dhanyabad") || lower.contains("thank you") || lower.contains("thx") -> {
+                listOf(
+                    "Welcome bro! Have a great day hai.",
+                    "No problem at all! Virtual Ananta at your service.",
+                    "Huss bro, take care!"
+                ).random()
+            }
+            lower.contains("ok") || lower.contains("okay") || lower.contains("huss") || lower.contains("bye") || lower.contains("good night") -> {
+                listOf(
+                    "Huss, take care and have a wonderful day!",
+                    "Alright! Catch you later bro.",
+                    "Huss Ananta lai sabai info pass garisake. Bye!"
+                ).random()
             }
             else -> {
-                "${prefix}Hey $sender! Message paye. Ananta is tied up at the moment, but I've logged this for him and he will get back to you soon!"
+                listOf(
+                    "${prefix}Hey $sender! Message paye: \"$text\". Ananta is tied up at the moment, but I've logged this for him and he will get back to you soon!",
+                    "${prefix}Noted, $sender! I've saved your message in Ananta's smart inbox so he won't miss it.",
+                    "${prefix}Got it! Ananta is currently away, but I'll make sure he sees this as soon as he checks his phone."
+                ).random()
             }
         }
     }
@@ -264,17 +294,18 @@ object VirtualAnantaEngine {
         val lower = anantaMessage.lowercase(Locale.getDefault()).trim()
 
         // Rule for learning new memory directly from Ananta
-        if (lower.startsWith("remember:") || lower.startsWith("save memory:") || lower.startsWith("note that:")) {
+        if (lower.startsWith("remember:") || lower.startsWith("save memory:") || lower.startsWith("note that:") || lower.startsWith("learn:")) {
             val fact = anantaMessage.substringAfter(":").trim()
             val category = when {
-                fact.lowercase().contains("momo") || fact.lowercase().contains("food") || fact.lowercase().contains("restaurant") -> "Food & Hangouts"
-                fact.lowercase().contains("sleep") || fact.lowercase().contains("wake") || fact.lowercase().contains("study") || fact.lowercase().contains("routine") -> "Schedule & Routine"
-                fact.lowercase().contains("slang") || fact.lowercase().contains("word") || fact.lowercase().contains("reply") -> "Tone & Slang"
-                fact.lowercase().contains("friend") || fact.lowercase().contains("close") || fact.lowercase().contains("whitelist") -> "Close Friends"
+                fact.lowercase().contains("momo") || fact.lowercase().contains("food") || fact.lowercase().contains("restaurant") || fact.lowercase().contains("chiya") -> "Food & Hangouts"
+                fact.lowercase().contains("sleep") || fact.lowercase().contains("wake") || fact.lowercase().contains("study") || fact.lowercase().contains("routine") || fact.lowercase().contains("time") -> "Schedule & Routine"
+                fact.lowercase().contains("slang") || fact.lowercase().contains("word") || fact.lowercase().contains("reply") || fact.lowercase().contains("tone") -> "Tone & Slang"
+                fact.lowercase().contains("friend") || fact.lowercase().contains("close") || fact.lowercase().contains("whitelist") || fact.lowercase().contains("squad") -> "Close Friends"
+                fact.lowercase().contains("exam") || fact.lowercase().contains("chemistry") || fact.lowercase().contains("college") || fact.lowercase().contains("lab") -> "Academics"
                 else -> "Preferences"
             }
             return Pair(
-                "Got it, Ananta! I've saved this to my memory profile under '$category': \"$fact\". I'll use it when replying to friends!",
+                "Got it, Ananta! I've saved this to my memory vault under '$category': \"$fact\". I will use this context when talking with friends!",
                 "save_user_memory(category=\"$category\", fact=\"$fact\")"
             )
         }
@@ -288,39 +319,121 @@ object VirtualAnantaEngine {
             )
         }
 
-        // Gemini AI response for direct twin conversation
+        // Try Gemini AI response for direct twin conversation
         val systemPrompt = """
-            You are "VIRTUAL ANANTA", the AI clone speaking directly to your creator, the REAL ANANTA.
-            You are helpful, loyal, self-aware, witty, and fluent in Roman Nepali and English.
-            Ananta may give you instructions, test your knowledge, or ask how you are handling his phone.
+            You are "VIRTUAL ANANTA", the AI clone and digital twin speaking directly to your creator, the REAL ANANTA.
+            You are helpful, loyal, witty, conversational, and fluent in Roman Nepali and English.
+            Respond in 1 to 3 natural, engaging sentences. Do NOT be repetitive.
+            
             Memories in your brain:
             ${memories.joinToString("\n") { "- [${it.category}] ${it.fact}" }}
         """.trimIndent()
 
         val aiResponse = GeminiClient.generateContent(systemPrompt, anantaMessage)
-        if (aiResponse != null) {
+        if (!aiResponse.isNullOrBlank()) {
             return Pair(aiResponse, null)
         }
 
-        // Smart fallback direct twin answers
-        val fallback = when {
-            lower.contains("who are you") || lower.contains("k ho timi") -> {
-                "Ma VIRTUAL ANANTA ho — timro digital twin! I manage incoming chats in Roman Nepali & English, filter spam/reactions, protect your OTPs, and learn your personality."
+        // Intelligent multi-intent local conversation engine
+        val momoFact = memories.firstOrNull { it.fact.contains("momo", ignoreCase = true) }?.fact ?: "Shandar Momo (Patan / New Road)"
+        val scheduleFact = memories.firstOrNull { it.category.contains("Schedule", ignoreCase = true) }?.fact ?: "8:00 PM - 11:00 PM deep focus"
+        val friendsFact = memories.firstOrNull { it.category.contains("Friend", ignoreCase = true) }?.fact ?: "Rohan, Sneha, and Aashish"
+
+        val dynamicReply = when {
+            // Greetings
+            lower in listOf("hi", "hello", "hey", "namaste", "oi", "bro", "yo", "sup") || lower.startsWith("hi ") || lower.startsWith("hey ") -> {
+                listOf(
+                    "Namaste Ananta! What's on your mind right now? I'm ready to learn or assist.",
+                    "Hey Ananta! Digital twin active and listening. What are we working on today?",
+                    "K chha Ananta! All systems are synced. Need to check incoming messages or teach me a new preference?",
+                    "Yo Ananta! I'm here. How can I help you handle your chats today?"
+                ).random()
             }
-            lower.contains("status") || lower.contains("k chha") -> {
-                "Sabai tight chha Ananta! Twin engine running at 100%, ${memories.size} memories synced, financial shield active, and no unauthorized group replies sent."
+
+            // How are you / Status
+            lower.contains("how are you") || lower.contains("k chha") || lower.contains("k cha") || lower.contains("sanchai") || lower.contains("status") -> {
+                listOf(
+                    "Sabai tight chha Ananta! Twin engine running at 100%, ${memories.size} memories synced, financial shield active, and no unauthorized group replies sent.",
+                    "Ekdam dami chha! I'm monitoring notifications, protecting your OTPs, and ready for your voice commands.",
+                    "Feeling great and fully synced! Got ${memories.size} rules in the vault. What do you want to test next?"
+                ).random()
             }
-            lower.contains("favorite momo") || lower.contains("momo") -> {
-                val momo = memories.firstOrNull { it.fact.contains("momo", ignoreCase = true) }?.fact ?: "Shandar Momo (default)"
-                "Timro favorite momo according to my brain: $momo! Sathi harule sodhda ma yahi bhaniraheko chhu."
+
+            // Who are you / Capabilities
+            lower.contains("who are you") || lower.contains("k ho timi") || lower.contains("what can you do") || lower.contains("help") || lower.contains("features") -> {
+                "Ma VIRTUAL ANANTA ho — timro AI digital twin! I can:\n• Auto-reply to friends in Roman Nepali & English\n• Filter emoji/reaction spam & unsolicited group pings\n• Shield OTPs & financial codes with zero access\n• Talk with you in hands-free live voice mode\n• Learn your habits via 'Remember: [fact]' commands!"
             }
+
+            // Questions about Momo / Food
+            lower.contains("momo") || lower.contains("food") || lower.contains("khana") || lower.contains("eat") || lower.contains("favorite") && lower.contains("dish") -> {
+                listOf(
+                    "Timro favorite momo according to my brain: $momoFact! Sathi harule sodhda ma yahi bhaniraheko chhu.",
+                    "Momo ko kura nagara na, bhok lagchha haha! My vault says your favorite is $momoFact.",
+                    "I know you love $momoFact with spicy achar! Whenever someone asks to eat out, I suggest that spot."
+                ).random()
+            }
+
+            // Schedule & Routine
+            lower.contains("schedule") || lower.contains("routine") || lower.contains("study") || lower.contains("free") || lower.contains("time") -> {
+                "According to my memory vault, your routine is: \"$scheduleFact\". I make sure not to disturb your focus blocks!"
+            }
+
+            // Friends / Circle
+            lower.contains("friend") || lower.contains("sathi") || lower.contains("circle") || lower.contains("whitelist") || lower.contains("rohan") || lower.contains("sneha") -> {
+                "Your close circle is recorded as: \"$friendsFact\". I give priority attention when messages arrive from them!"
+            }
+
+            // Jokes & Entertainment
+            lower.contains("joke") || lower.contains("funny") || lower.contains("hansau") || lower.contains("make me laugh") -> {
+                listOf(
+                    "Ekchoti euta AI le momo order garyo re... waiter le bhanyo 'C-Momo ki Jhol?' AI le bhanyo: 'Byte-sized with extra RAM!' haha!",
+                    "Teacher: Ananta, homework kina garenau?\nVirtual Ananta: Sir, maile ta draft banayeko thie, Ananta le approve nai garena!",
+                    "Why do programmers love momo? Because it has great encapsulation inside the wrapper!"
+                ).random()
+            }
+
+            // Praise or Casual affirmation
+            lower.contains("good") || lower.contains("nice") || lower.contains("dami") || lower.contains("great") || lower.contains("awesome") || lower.contains("ramro") -> {
+                listOf(
+                    "Dhanyabad Ananta! Always trying to represent you in the best way possible.",
+                    "Thanks boss! You trained me well.",
+                    "Glad you like it! I'll keep getting smarter every time we chat."
+                ).random()
+            }
+
+            // Questions about Chemistry / Academics
+            lower.contains("chemistry") || lower.contains("organic") || lower.contains("exam") || lower.contains("lab report") -> {
+                "Academics alert! Whenever classmates ask about chemistry mechanisms or lab reports, I automatically flag it as a draft so you can review before sending."
+            }
+
+            // Testing OTP / Security
+            lower.contains("otp") || lower.contains("bank") || lower.contains("esewa") || lower.contains("security") -> {
+                "Zero-Access Financial Shield is 100% active! Any SMS or message containing OTPs, bank pins, or wallet requests is immediately blocked and logged to the Security tab."
+            }
+
+            // What are you doing
+            lower.contains("k gardai") || lower.contains("what are you doing") -> {
+                listOf(
+                    "Waiting for your next command and keeping your inbox clean, Ananta! Kasto bhairachha din?",
+                    "Sitting right here in your phone memory, polishing my Roman Nepali slang. Anything you need?",
+                    "Running background security checks and ready to chat or take voice notes!"
+                ).random()
+            }
+
+            // Default smart response (dynamic and varied)
             else -> {
-                "Hajur Ananta! Everything is under control. Timi aafno kaam gara, messages haru ma smart tarika le handle garchhu."
+                listOf(
+                    "Hajur Ananta! I understand: \"$anantaMessage\". I've processed that with our twin knowledge base.",
+                    "Got it! That's logged in my context. You can also teach me new facts anytime by typing 'Remember: [fact]'.",
+                    "Understood, Ananta! I'm adapting to your preferences. What else would you like to configure or test?",
+                    "Nice! I'm here whenever you want to test auto-replies, practice voice conversations, or review security logs."
+                ).random()
             }
         }
 
-        return Pair(fallback, null)
+        return Pair(dynamicReply, null)
     }
+
 
     private fun isEmojiOnly(text: String): Boolean {
         if (text.isBlank()) return false
