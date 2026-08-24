@@ -1,0 +1,7 @@
+{
+  "name": "Virtual Ananta",
+  "description": "Direct digital twin and smart phone assistant for Ananta with Roman Nepali fluency, message filtering, proactive learning, and safety shields.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
